@@ -7,7 +7,7 @@ RUN dotnet test LisBe4feCattleMove.Test
 RUN dotnet publish LisBe4feCattleMove -c Release -o /app/publish /p:UseAppHost=false
 
 # Final production image
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS production
 WORKDIR /app
 
 # Add curl to template, CDP PLATFORM HEALTHCHECK REQUIREMENT
