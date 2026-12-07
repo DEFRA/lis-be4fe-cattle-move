@@ -22,7 +22,7 @@ jobs:
     environment: release
     steps:
       - name: Publish Container packages
-        uses: DEFRA/lis-github-actions/actions/publish-container@5f5557f64c1344efb6ed44e482452f9cfe6bea51 # v0.11.0
+        uses: DEFRA/lis-github-actions/actions/publish-container@67aae72286d76570cab8dda7ce0f4d5af5bff3ba # v0.12.0
         with:
           version: ${{ github.ref_name }}
           aws-account-id: ${{ secrets.LIS_AWS_ACCOUNT_ID }}
