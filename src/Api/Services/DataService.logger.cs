@@ -8,4 +8,7 @@ public partial class DataService
 {
     [LoggerMessage(LogLevel.Information, "Retrieved {Count} animals. Filtered: {Filtered}, Cph: {Cph}")]
     partial void LogRetrievedAnimals(int count, bool filtered, string cph);
+
+    [LoggerMessage(LogLevel.Information, "Found {Registered} of {Count} ear tags registered nationally.")]
+    partial void LogFoundRegisteredEarTags(int registered, int count);
 }

@@ -30,4 +30,13 @@ public interface IDataService
     /// <exception cref="Defra.Livestock.Sdk.Core.Exceptions.NotFoundException">No animal on the holding has that eartag.</exception>
     /// <returns>The animal.</returns>
     Task<Animal> GetAnimalAsync(string cph, string animalId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The national existence check: which of the ear tags are a live animal on any holding, in one call for the whole list.
+    /// </summary>
+    /// <param name="eartags">The ear tags, however they are spaced or cased.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <exception cref="Defra.Livestock.Sdk.Strategies.Exceptions.BusinessRuleException">No list, or more than <see cref="DataService.MaxRegisteredEarTags"/> ear tags.</exception>
+    /// <returns>Those that are, in capitals with no spaces, each once, in the order given.</returns>
+    Task<RegisteredEarTagsResponse> FindRegisteredEarTagsAsync(IReadOnlyList<string>? eartags, CancellationToken cancellationToken = default);
 }

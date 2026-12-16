@@ -4,10 +4,12 @@
 
 namespace Defra.Livestock.Be4Fe.Api.Services;
 
+using System.Collections.Concurrent;
 using Defra.Livestock.Be4Fe.CattleApi;
 using Defra.Livestock.Be4Fe.Models.Data;
 using Defra.Livestock.Be4Fe.Models.Lookups.Models;
 using Defra.Livestock.Sdk.Core.Exceptions;
+using Defra.Livestock.Sdk.Strategies.Exceptions;
 
 /// <inheritdoc />
 public sealed partial class DataService(
@@ -15,6 +17,14 @@ public sealed partial class DataService(
     ILogger<DataService> logger)
     : IDataService
 {
+    /// <summary>
+    /// The most ear tags one national lookup takes.
+    /// </summary>
+    public const int MaxRegisteredEarTags = 500;
+
+    // The cattle API has no batch lookup, so each ear tag is one call; this many run at once.
+    private const int MaxConcurrentLookups = 8;
+
     public async Task<Animal> GetAnimalAsync(
         string cph,
         string animalId,
@@ -27,6 +37,43 @@ public sealed partial class DataService(
 
             // The exception is logged, so the message leaves out the eartag.
             ?? throw new NotFoundException($"The animal was not found on holding '{holdingAnimals.Cph}'.");
+    }
+
+    public async Task<RegisteredEarTagsResponse> FindRegisteredEarTagsAsync(
+        IReadOnlyList<string>? eartags,
+        CancellationToken cancellationToken = default)
+    {
+        if (eartags is null)
+        {
+            throw new BusinessRuleException("The ear tags to look up are required.");
+        }
+
+        if (eartags.Count > MaxRegisteredEarTags)
+        {
+            throw new BusinessRuleException($"At most {MaxRegisteredEarTags} ear tags can be looked up at once.");
+        }
+
+        var keys = eartags
+            .Where(eartag => !string.IsNullOrWhiteSpace(eartag))
+            .Select(CompareKey)
+            .Distinct()
+            .ToList();
+        var registered = new ConcurrentDictionary<string, bool>();
+
+        await Parallel.ForEachAsync(
+            keys,
+            new ParallelOptions { MaxDegreeOfParallelism = MaxConcurrentLookups, CancellationToken = cancellationToken },
+            async (key, token) =>
+            {
+                var animal = await cattleHoldingClient.FindAnimalAsync(key, token);
+                registered[key] = animal is { IsDead: false };
+            });
+
+        var found = keys.Where(key => registered.GetValueOrDefault(key)).ToList();
+
+        LogFoundRegisteredEarTags(found.Count, keys.Count);
+
+        return new RegisteredEarTagsResponse { Eartags = found };
     }
 
     public Task<HoldingAnimalsResponse> GetAnimalsAsync(

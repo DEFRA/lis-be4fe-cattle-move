@@ -17,4 +17,12 @@ public interface ICattleHoldingClient
     /// <exception cref="HoldingNotFoundException">The cattle API does not know the holding.</exception>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation.</returns>
     Task<IReadOnlyCollection<CattleSummary>> SearchCattleAsync(string cph, CattleSearchQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Finds an animal nationally, on any holding, by its ear tag.
+    /// </summary>
+    /// <param name="earTag">The ear tag, however it is spaced or cased: the cattle API normalises it.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The animal, or null when the cattle API knows no animal with that ear tag.</returns>
+    Task<RegisteredAnimal?> FindAnimalAsync(string earTag, CancellationToken cancellationToken = default);
 }

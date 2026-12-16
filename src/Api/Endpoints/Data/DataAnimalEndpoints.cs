@@ -15,6 +15,15 @@ public static class DataAnimalEndpoints
 {
     public static IEndpointRouteBuilder UseDataAnimalEndpoints(this IEndpointRouteBuilder app, RouteGroupBuilder group)
     {
+        group.MapPost("/animals/registered", FindRegisteredEarTags)
+            .WithName(OpenApiMetadata.FindRegisteredEarTags.Name)
+            .WithSummary(OpenApiMetadata.FindRegisteredEarTags.Summary)
+            .WithDescription(OpenApiMetadata.FindRegisteredEarTags.Description)
+            .Accepts<RegisteredEarTagsRequest>("application/json")
+            .Produces<RegisteredEarTagsResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+
         group.MapGet("/{county}/{parish}/{holding}/animals", GetAnimals)
             .WithName(OpenApiMetadata.GetAnimals.Name)
             .WithSummary(OpenApiMetadata.GetAnimals.Summary)
@@ -55,6 +64,16 @@ public static class DataAnimalEndpoints
         return TypedResults.Ok(await dataService.GetAnimalAsync(
             cph.ToString(),
             animalId,
+            cancellationToken));
+    }
+
+    private static async Task<IResult> FindRegisteredEarTags(
+        RegisteredEarTagsRequest request,
+        IDataService dataService,
+        CancellationToken cancellationToken)
+    {
+        return TypedResults.Ok(await dataService.FindRegisteredEarTagsAsync(
+            request.Eartags,
             cancellationToken));
     }
 }

@@ -69,6 +69,31 @@ public sealed partial class CattleHoldingRestClient(
         }
     }
 
+    public async Task<RegisteredAnimal?> FindAnimalAsync(string earTag, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(earTag);
+
+        try
+        {
+            var details = await ExecuteAsync(
+                "Get cattle details",
+                strategy => strategy
+                    .WithResourceUrl($"{ApiVersion}/cattle/{Uri.EscapeDataString(earTag.Trim())}")
+                    .Execute<CattleApiCattleDetails>(),
+                cancellationToken);
+
+            return new RegisteredAnimal
+            {
+                Eartag = details.EarTag ?? earTag.Trim(),
+                IsDead = details.DeathLocation is not null,
+            };
+        }
+        catch (RestResponseException ex) when (IsNotFound(ex))
+        {
+            return null;
+        }
+    }
+
     public async Task<Guid> SubmitMoveBundleAsync(MoveBundleRequest bundle, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(bundle);

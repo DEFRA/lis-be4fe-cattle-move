@@ -152,6 +152,58 @@ public sealed class CattleHoldingRestClientTest
     }
 
     [Fact]
+    public async Task FindAnimalShouldGetTheCattleRouteWithTheEncodedEarTagAndTheApiKey()
+    {
+        handler.RespondWith(HttpStatusCode.OK, """{"earTag":"UK200000000001","sex":"Male","deathLocation":null}""");
+        var client = CreateClient();
+
+        var animal = await client.FindAnimalAsync("UK200000000001", TestContext.Current.CancellationToken);
+
+        var request = handler.Requests.ShouldHaveSingleItem();
+        request.Method.ShouldBe(HttpMethod.Get);
+        request.RequestUri!.AbsoluteUri.ShouldBe("http://cattle-api.test/v1/cattle/UK200000000001");
+        request.Headers.GetValues(CattleHoldingRestClient.ApiKeyHeaderName).ShouldBe(["key"]);
+        animal.ShouldNotBeNull();
+        animal.Eartag.ShouldBe("UK200000000001");
+        animal.IsDead.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task FindAnimalShouldReportADeadAnimal()
+    {
+        handler.RespondWith(HttpStatusCode.OK, """{"earTag":"UK200000000001","deathLocation":{"cph":"22/001/0001"}}""");
+        var client = CreateClient();
+
+        var animal = await client.FindAnimalAsync("UK200000000001", TestContext.Current.CancellationToken);
+
+        animal.ShouldNotBeNull();
+        animal.IsDead.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task FindAnimalShouldReturnNullWhenTheCattleApiDoesNotKnowTheAnimal()
+    {
+        handler.RespondWith(HttpStatusCode.NotFound, """{"title":"Not Found","status":404}""");
+        var client = CreateClient();
+
+        var animal = await client.FindAnimalAsync("UK999999999999", TestContext.Current.CancellationToken);
+
+        animal.ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.ServiceUnavailable)]
+    [InlineData(HttpStatusCode.GatewayTimeout)]
+    public async Task FindAnimalShouldThrowServiceUnavailableWhenTheCattleApiIsTemporarilyUnavailable(HttpStatusCode statusCode)
+    {
+        handler.RespondWith(statusCode);
+        var client = CreateClient();
+
+        await Should.ThrowAsync<ServiceUnavailableException>(
+            () => client.FindAnimalAsync("UK200000000001", TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
     public async Task ClientShouldFailClearlyWhenTheBaseUrlIsNotConfigured()
     {
         var client = CreateClient(baseUrl: string.Empty);

@@ -21,4 +21,11 @@ public static class OpenApiMetadata
         public const string Summary = "Gets the animals on a CPH.";
         public const string Description = "Returns the animals on the holding, sourced from the cattle API. The CPH is supplied as county, parish and holding route segments. 400 when the CPH is invalid, 404 when the holding is unknown, 503 when the cattle API is unavailable.";
     }
+
+    public static class FindRegisteredEarTags
+    {
+        public const string Name = "FindRegisteredEarTags";
+        public const string Summary = "Finds which ear tags are a live animal on any holding.";
+        public const string Description = "The national existence check: takes a list of ear tags, however they are spaced or cased, and returns those the cattle API knows as a live animal on any holding, in capitals with no spaces, each once, in the order given. 400 when the list is missing or longer than 500, 503 when the cattle API is unavailable.";
+    }
 }
