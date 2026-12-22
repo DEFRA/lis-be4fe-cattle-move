@@ -42,6 +42,21 @@ public static class AuthenticationExtensions
     /// <typeparam name="TBuilder">The endpoint convention builder type.</typeparam>
     /// <param name="builder">The endpoint or group builder.</param>
     /// <returns>The supplied builder.</returns>
+    /// <summary>
+    /// Requires a readable hub token on every endpoint in <paramref name="builder"/>, answering 401 otherwise (see
+    /// <see cref="HubTokenUserFilter"/>). Apply it after <see cref="RequireServiceToServiceAuthorization{TBuilder}"/>, so an
+    /// unauthenticated caller is refused before the token is read.
+    /// </summary>
+    /// <typeparam name="TBuilder">The endpoint convention builder type.</typeparam>
+    /// <param name="builder">The endpoints to protect.</param>
+    /// <returns>The same builder, so calls can be chained.</returns>
+    public static TBuilder RequireHubTokenUser<TBuilder>(this TBuilder builder)
+        where TBuilder : IEndpointConventionBuilder
+    {
+        builder.AddEndpointFilter<TBuilder, HubTokenUserFilter>();
+        return builder;
+    }
+
     public static TBuilder RequireServiceToServiceAuthorization<TBuilder>(this TBuilder builder)
         where TBuilder : IEndpointConventionBuilder
     {

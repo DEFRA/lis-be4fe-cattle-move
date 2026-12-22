@@ -127,6 +127,10 @@ public class Program
         services.AddSubmissions();
         services.AddScoped<ISubmissionTransfer, SubmissionTransfer>();
 
+        // Drafts belong to the user named in the hub token the spoke forwards (x-lis-jwt-assertion). Requests without a
+        // readable token are refused with 401 by RequireHubTokenUser, before the submission endpoints run.
+        services.AddHubTokenSubmissionUserKey();
+
         // Reference data for the UI: the animals on a holding, from the cattle API's cattle-on-holding search.
         services.AddScoped<IDataService, DataService>();
     }
@@ -176,10 +180,10 @@ public class Program
             .ExcludeFromDescription()
             .WithMetadata(new IgnoreCorrelationIdCheck());
 
-        // Every /submission and /data endpoint requires AuthPolicies.ServiceToService and x-cdp-request-id; health and
-        // OpenAPI stay anonymous and need no correlation header.
+        // Every /submission and /data endpoint requires AuthPolicies.ServiceToService and x-cdp-request-id, and every
+        // /submission endpoint a readable hub token; health and OpenAPI stay anonymous and need no correlation header.
         app.UseHealthEndpoints();
-        app.MapSubmissionEndpoints().RequireServiceToServiceAuthorization();
+        app.MapSubmissionEndpoints().RequireServiceToServiceAuthorization().RequireHubTokenUser();
         app.UseDataEndpoints();
 
         return app;

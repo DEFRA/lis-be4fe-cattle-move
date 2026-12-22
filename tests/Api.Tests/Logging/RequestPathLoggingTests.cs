@@ -15,6 +15,7 @@ using Defra.Livestock.Be4Fe.Api.Middleware.Headers;
 using Defra.Livestock.Be4Fe.Api.Tests.Authentication;
 using Defra.Livestock.Be4Fe.Api.Utils.Logging;
 using Defra.Livestock.Sdk.Core.Exceptions;
+using Defra.Livestock.Sdk.Submissions;
 using Defra.Livestock.Sdk.Submissions.Endpoints;
 using Defra.Livestock.Sdk.Submissions.Models;
 using Defra.Livestock.Sdk.Submissions.Services;
@@ -156,6 +157,7 @@ public class RequestPathLoggingTests
         builder.Services.AddExceptionHandler<ApiExceptionHandler>();
         builder.Services.AddTransient<CorrelationIdMiddleware>();
         builder.Services.AddSingleton<ISubmissionService, StubSubmissionService>();
+        builder.Services.AddHubTokenSubmissionUserKey();
 
         var app = builder.Build();
         app.UseCdpRequestLogging();
@@ -163,7 +165,7 @@ public class RequestPathLoggingTests
         app.UseRouting();
         app.UseMiddleware<CorrelationIdMiddleware>();
         app.UseTestServiceToServiceAuthentication();
-        app.MapSubmissionEndpoints().RequireServiceToServiceAuthorization();
+        app.MapSubmissionEndpoints().RequireServiceToServiceAuthorization().RequireHubTokenUser();
         await app.StartAsync(TestContext.Current.CancellationToken);
         return app;
     }
@@ -173,6 +175,7 @@ public class RequestPathLoggingTests
     {
         public Task<AnimalResponse> GetAnimalAsync(
             string cph,
+            string userKey,
             string submissionId,
             string animalId,
             CancellationToken cancellationToken = default)
@@ -192,23 +195,27 @@ public class RequestPathLoggingTests
 
         public Task<SubmissionResponse> GetSubmissionAsync(
             string cph,
+            string userKey,
             string submissionId,
             CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
 
         public Task<SubmissionResponse> StartAsync(
             string cph,
+            string userKey,
             CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
+            StartAsync(cph, userKey, null, cancellationToken);
 
         public Task<SubmissionResponse> StartAsync(
             string cph,
+            string userKey,
             string? key,
             CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
         public Task UpsertAnimalAsync(
             string cph,
+            string userKey,
             string submissionId,
             string animalId,
             AnimalRequest request,
@@ -217,6 +224,7 @@ public class RequestPathLoggingTests
 
         public Task UpsertPropertiesAsync(
             string cph,
+            string userKey,
             string submissionId,
             SubmissionPropertiesRequest request,
             CancellationToken cancellationToken = default) =>
@@ -224,19 +232,29 @@ public class RequestPathLoggingTests
 
         public Task DeleteAnimalAsync(
             string cph,
+            string userKey,
             string submissionId,
             string animalId,
             CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
 
+        public Task DeleteSubmissionAsync(
+            string cph,
+            string userKey,
+            string submissionId,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
         public Task SubmitAsync(
             string cph,
+            string userKey,
             string submissionId,
             CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
 
         public Task<SubmissionListResponse> ListAsync(
             string cph,
+            string userKey,
             CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
     }

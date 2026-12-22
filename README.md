@@ -24,6 +24,10 @@ hub (front-office or back-office) → lis-apps-cattle-move → this API → lis-
   `/health`, the OpenAPI document and Scalar are anonymous. The endpoints use the `ServiceToService`
   authorisation policy, so another scheme can be added to that policy later. Every `/submission` and `/data` request also
   needs an `x-cdp-request-id` header (see [Correlation ID](#correlation-id)).
+- User identity: every `/submission` request also needs the hub token the spoke forwards, in `x-lis-jwt-assertion`, or it
+  returns `401`. Drafts belong to the user it names: the user key is the base64url SHA-256 of the token's `iss` and `sub`.
+  The spoke has already verified the token, so this API only decodes it and does not check its signature or expiry. Nothing
+  from the token is logged.
 - Downstream calls: `lis-api-cattle`, through the client in `src/Integrations/CattleApi`, for the animal lookups and to
   send each submitted move as a bundle to its `v1/moves` endpoint. This API does not send or check an AWS STS service token.
 - Data store: MongoDB (database `lis-be4fe-cattle-move`) holds submissions in the `submissions` collection. Each one has a GUID as its
@@ -41,7 +45,8 @@ See [HUB-ARCHITECTURE.md](https://github.com/DEFRA/lis-dev/blob/main/HUB-ARCHITE
 
 ### Endpoints
 
-Paths under `/submission` and `/data` need the `x-api-key` and `x-cdp-request-id` headers.
+Paths under `/submission` and `/data` need the `x-api-key` and `x-cdp-request-id` headers. Paths under `/submission` also
+need the `x-lis-jwt-assertion` hub token.
 
 | Method and path | Purpose |
 |---|---|
@@ -51,14 +56,17 @@ Paths under `/submission` and `/data` need the `x-api-key` and `x-cdp-request-id
 | `/submission/{county}/{parish}/{holding}/...` | The BFF framework submission endpoints, from the [`Defra.Livestock.Sdk.Submissions`](https://github.com/DEFRA/lis-sdk-nuget-submissions#endpoints) package |
 | `GET /data/{county}/{parish}/{holding}/animals` | All animals on the holding, with breed, date of birth and sex, from the cattle API. `404` if the holding is unknown |
 | `GET /data/{county}/{parish}/{holding}/animals/{animalId}` | The animal on the holding whose eartag matches `animalId`, from the cattle API. `404` if the holding is unknown or no animal on it has that eartag |
+| `POST /data/animals/registered` | The national existence check. The body `{"eartags": [...]}` holds up to 500 ear tags, in any spacing or case. Returns `{"eartags": [...]}`: those that are a live animal on any holding, in capitals with no spaces, each once, in the order given. `400` if the list is missing or too long |
 
 The `/data` endpoints return `400` for an invalid CPH and `503` when the cattle API is unavailable or answers `429`, `502`,
-`503` or `504`. Errors use problem details; a `500` carries a generic detail, and the exception is only logged.
+`503` or `504`. The cattle API has no batch lookup, so `POST /data/animals/registered` makes one `v1/cattle/{earTag}` call
+per distinct ear tag, at most 8 at a time. Errors use problem details; a `500` carries a generic detail, and the exception is only logged.
 
 The `/submission` endpoints, their storage in the MongoDB `submissions` collection and the cleanup of old submissions
 come from [`Defra.Livestock.Sdk.Submissions`](https://github.com/DEFRA/lis-sdk-nuget-submissions); this service supplies the
 Mongo database (through `Defra.Livestock.Sdk.Storage.Mongo`), the service-to-service
-authorization and the transfer. The transfer (`SubmissionTransfer`) posts the completed submission to the cattle API's
+authorization, the user key (the package's hub token provider, `AddHubTokenSubmissionUserKey`) and the transfer. Each
+user sees and changes only their own drafts. The transfer (`SubmissionTransfer`) posts the completed submission to the cattle API's
 `v1/moves` endpoint. Submitting returns:
 
 - `400` when the submission has no `movementType` property or it has no value, or the cattle API rejects the bundle
@@ -102,7 +110,8 @@ environment variables, in that order (see [Configuration](#configuration)). The 
 
 ### Test
 
-There are no tools to install beyond the .NET SDK. Tests use xUnit and need no Docker or database.
+There are no tools to install beyond the .NET SDK. Tests use xUnit v3 on Microsoft.Testing.Platform (MTP), set as the
+`dotnet test` runner in `global.json`, and need no Docker or database.
 
 ## Running with lis-dev (recommended)
 
@@ -145,8 +154,10 @@ You can also run the API on its own with the `Development` launch profile:
 
 ```bash
 docker compose up -d mongodb
-dotnet run --project src/Api --launch-profile Development   # http://localhost:8085
+dotnet run --project src/Api --launch-profile Development   # http://localhost:8088
 ```
+
+The launch profile uses the lis-dev ports: this API on 8088 and `lis-api-cattle` on `http://localhost:8091`.
 
 `/health` and `/scalar/v1` work without any other service, because the cattle API options are only checked when
 used. The `/submission` endpoints need MongoDB on `127.0.0.1:27017`.
@@ -193,12 +204,17 @@ whatever the configuration says.
 
 ```bash
 dotnet test be4fe-cattle-move.slnx      # unit and endpoint tests
+dotnet test be4fe-cattle-move.slnx --coverage --coverage-output-format xml --report-trx --results-directory coverage   # as CI's Sonar job runs them
 dotnet format be4fe-cattle-move.slnx    # format the code; the build also runs StyleCop and Sonar analysers
 ```
 
-`tests/Api.Tests` covers authentication, the correlation ID check, error handling, logging, OpenAPI, the cattle API
-client (including the `v1/moves` call), the `/data` endpoints, the submission wiring and the transfer of a submission
-into a move bundle. The endpoint tests run in memory with the submission service replaced and the submission cleanup
+The tests run on MTP only: the test project is an executable with no VSTest packages, and coverage and TRX reports come
+from the `Microsoft.Testing.Extensions.CodeCoverage` and `Microsoft.Testing.Extensions.TrxReport` extensions. MTP-only
+arguments such as `--coverage` are not available under VSTest.
+
+`tests/Api.Tests` covers authentication, the hub token check, the correlation ID check, error handling, logging, OpenAPI,
+the cattle API client (including the `v1/moves` call), the `/data` endpoints, the submission wiring and the transfer of a
+submission into a move bundle. The endpoint tests run in memory with the submission service replaced and the submission cleanup
 turned off, so they need no Docker or database. The MongoDB submission repository itself is not covered by them.
 
 End-to-end journeys are covered by [lis-journey-tests](https://github.com/DEFRA/lis-journey-tests).

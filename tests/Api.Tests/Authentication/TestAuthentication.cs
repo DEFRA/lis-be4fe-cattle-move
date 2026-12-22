@@ -18,6 +18,17 @@ internal static class TestAuthentication
 {
     public const string ApiKey = "test-api-key";
 
+    /// <summary>
+    /// An unsigned hub token for iss <c>test-hub</c> and sub <c>test-user</c>. The API only decodes the token the spoke
+    /// forwards, so no signature is needed.
+    /// </summary>
+    public const string HubToken = "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJpc3MiOiJ0ZXN0LWh1YiIsInN1YiI6InRlc3QtdXNlciJ9.sig";
+
+    /// <summary>
+    /// The user key the submissions package derives from <see cref="HubToken"/>: base64url SHA-256 of <c>test-hub:test-user</c>.
+    /// </summary>
+    public const string HubTokenUserKey = "Vfh6vLLV00ooxkIoVaRdqyGzCm7yWx7-d3TsnJNhEdY";
+
     public static IServiceCollection AddTestServiceToServiceAuthentication(this IServiceCollection services, params string[] keys)
     {
         var settings = (keys.Length == 0 ? [ApiKey] : keys)
@@ -40,6 +51,7 @@ internal static class TestAuthentication
     {
         var client = app.GetTestClient();
         client.DefaultRequestHeaders.Add(RequestHeaderNames.ApiKey, ApiKey);
+        client.DefaultRequestHeaders.Add(Sdk.Submissions.Services.HubTokenUserKey.HeaderName, HubToken);
         return client;
     }
 }
