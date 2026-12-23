@@ -7,7 +7,7 @@
     <PackageVersion Include="Defra.Livestock.Sdk.Storage" Version="0.1.0" />
     <PackageVersion Include="Defra.Livestock.Sdk.Storage.Mongo" Version="0.1.0" />
     <PackageVersion Include="Defra.Livestock.Sdk.Strategies" Version="0.4.0" />
-    <PackageVersion Include="Defra.Livestock.Sdk.Submissions" Version="0.6.0" />
+    <PackageVersion Include="Defra.Livestock.Sdk.Submissions" Version="0.7.0-LREG-1124-alpha.26.1" />
     <PackageVersion Include="Elastic.CommonSchema.Serilog" Version="9.0.0" />
     <PackageVersion Include="Microsoft.AspNetCore.HeaderPropagation" Version="10.0.16" />
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.16" />
