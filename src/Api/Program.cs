@@ -21,7 +21,6 @@ using Defra.Livestock.Sdk.Strategies;
 using Defra.Livestock.Sdk.Strategies.Operations.Http.Rest.Client;
 using Defra.Livestock.Sdk.Submissions;
 using Defra.Livestock.Sdk.Submissions.Endpoints;
-using Defra.Livestock.Sdk.Submissions.Services;
 using Microsoft.Extensions.Options;
 using Microsoft.OpenApi;
 using Scalar.AspNetCore;
@@ -80,7 +79,8 @@ public class Program
         // Calls from the cattle-move UI: an API key for now, AWS STS later (LREG-560).
         services.AddServiceToServiceAuthentication(configuration);
 
-        // Require x-cdp-request-id on every /submission and /data endpoint (Correlation ID standard) and propagate it downstream.
+        // Require x-cdp-request-id on every submission (/off/submission, /on/submission) and /data endpoint
+        // (Correlation ID standard) and propagate it downstream.
         services.AddTransient<CorrelationIdMiddleware>();
         ConfigureHeaderPropagation(services, configuration);
         ConfigureExternalDependencies(services, configuration);
@@ -121,11 +121,13 @@ public class Program
         services.AddScoped<ICattleHoldingClient>(provider => provider.GetRequiredService<CattleHoldingRestClient>());
         services.AddScoped<ICattleMoveClient>(provider => provider.GetRequiredService<CattleHoldingRestClient>());
 
-        // BFF framework submissions. The transfer posts the completed submission to the cattle API's v1/moves endpoint;
-        // when the cattle API cannot take it, the submission stays a draft and the caller gets a 503. Scoped because
-        // it uses the scoped cattle API client.
-        services.AddSubmissions();
-        services.AddScoped<ISubmissionTransfer, SubmissionTransfer>();
+        // BFF framework submissions. Off-movements and on-movements are separate installations: each keeps its own
+        // collection (off-movement-submissions, on-movement-submissions) and its transfer sends its own direction, so
+        // the direction is the route and is not held on the submission. The transfer posts the completed submission to
+        // the cattle API's v1/moves endpoint; when the cattle API cannot take it, the submission stays a draft and the
+        // caller gets a 503. Scoped because it uses the scoped cattle API client.
+        services.AddNamedSubmissions<OffMovementSubmissionTransfer>(SubmissionInstallations.OffMovement);
+        services.AddNamedSubmissions<OnMovementSubmissionTransfer>(SubmissionInstallations.OnMovement);
 
         // Drafts belong to the user named in the hub token the spoke forwards (x-lis-jwt-assertion). Requests without a
         // readable token are refused with 401 by RequireHubTokenUser, before the submission endpoints run.
@@ -180,10 +182,16 @@ public class Program
             .ExcludeFromDescription()
             .WithMetadata(new IgnoreCorrelationIdCheck());
 
-        // Every /submission and /data endpoint requires AuthPolicies.ServiceToService and x-cdp-request-id, and every
-        // /submission endpoint a readable hub token; health and OpenAPI stay anonymous and need no correlation header.
+        // Every submission (/off/submission, /on/submission) and /data endpoint requires AuthPolicies.ServiceToService
+        // and x-cdp-request-id, and every submission endpoint a readable hub token; health and OpenAPI stay anonymous
+        // and need no correlation header.
         app.UseHealthEndpoints();
-        app.MapSubmissionEndpoints().RequireServiceToServiceAuthorization().RequireHubTokenUser();
+        app.MapNamedSubmissionEndpoints(SubmissionInstallations.OffMovement, SubmissionInstallations.OffMovementRoutePrefix)
+            .RequireServiceToServiceAuthorization()
+            .RequireHubTokenUser();
+        app.MapNamedSubmissionEndpoints(SubmissionInstallations.OnMovement, SubmissionInstallations.OnMovementRoutePrefix)
+            .RequireServiceToServiceAuthorization()
+            .RequireHubTokenUser();
         app.UseDataEndpoints();
 
         return app;

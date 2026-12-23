@@ -26,18 +26,23 @@ public sealed class ServiceToServiceEndpointsTest : IClassFixture<ServiceToServi
     {
         var endpoints = factory.Services.GetRequiredService<EndpointDataSource>().Endpoints
             .OfType<RouteEndpoint>()
-            .Where(endpoint => endpoint.RoutePattern.RawText?.StartsWith("/submission", StringComparison.Ordinal) == true)
+            .Where(endpoint => endpoint.RoutePattern.RawText?.Contains("/submission", StringComparison.Ordinal) == true)
             .ToList();
 
         endpoints.ShouldNotBeEmpty();
+        endpoints.ShouldContain(endpoint => endpoint.RoutePattern.RawText!.StartsWith("/off/submission", StringComparison.Ordinal));
+        endpoints.ShouldContain(endpoint => endpoint.RoutePattern.RawText!.StartsWith("/on/submission", StringComparison.Ordinal));
         endpoints.ShouldAllBe(endpoint => endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>()
             .Any(data => data.Policy == AuthPolicies.ServiceToService));
     }
 
     [Theory]
-    [InlineData("/submission/12/345/6789")]
-    [InlineData("/submission/12/345/6789/start")]
-    [InlineData("/submission/12/345/6789/1234/UK200000000001")]
+    [InlineData("/off/submission/12/345/6789")]
+    [InlineData("/off/submission/12/345/6789/start")]
+    [InlineData("/off/submission/12/345/6789/1234/UK200000000001")]
+    [InlineData("/on/submission/12/345/6789")]
+    [InlineData("/on/submission/12/345/6789/start")]
+    [InlineData("/on/submission/12/345/6789/1234/UK200000000001")]
     public async Task ApiRequestWithoutTheKeyShouldBeRejected(string path)
     {
         var response = await CreateCorrelatedClient().GetAsync(path, TestContext.Current.CancellationToken);
@@ -46,10 +51,12 @@ public sealed class ServiceToServiceEndpointsTest : IClassFixture<ServiceToServi
         response.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
     }
 
-    [Fact]
-    public async Task ApiRequestWithTheWrongKeyShouldBeRejected()
+    [Theory]
+    [InlineData("/off/submission/12/345/6789/start")]
+    [InlineData("/on/submission/12/345/6789/start")]
+    public async Task ApiRequestWithTheWrongKeyShouldBeRejected(string path)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, "/submission/12/345/6789/start");
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
         request.Headers.Add("x-api-key", "not-the-key");
 
         var response = await CreateCorrelatedClient().SendAsync(request, TestContext.Current.CancellationToken);

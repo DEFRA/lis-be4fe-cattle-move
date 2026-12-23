@@ -12,6 +12,7 @@ using Defra.Livestock.Be4Fe.Api.Authentication;
 using Defra.Livestock.Be4Fe.Api.Exceptions;
 using Defra.Livestock.Be4Fe.Api.Middleware;
 using Defra.Livestock.Be4Fe.Api.Middleware.Headers;
+using Defra.Livestock.Be4Fe.Api.Services;
 using Defra.Livestock.Be4Fe.Api.Tests.Authentication;
 using Defra.Livestock.Be4Fe.Api.Utils.Logging;
 using Defra.Livestock.Sdk.Core.Exceptions;
@@ -40,50 +41,58 @@ public class RequestPathLoggingTests
 
     private readonly CapturingSink sink = new();
 
-    [Fact]
-    public async Task GetAnimal_LogsTheRouteTemplate()
+    [Theory]
+    [InlineData("/off/submission")]
+    [InlineData("/on/submission")]
+    public async Task GetAnimal_LogsTheRouteTemplate(string prefix)
     {
         await using var app = await StartAppAsync();
 
-        var response = await AuthenticatedClient(app).GetAsync($"/submission/12/345/6789/{PathIdentifier}/UK1", TestContext.Current.CancellationToken);
+        var response = await AuthenticatedClient(app).GetAsync($"{prefix}/12/345/6789/{PathIdentifier}/UK1", TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        AssertRequestLoggedWithRouteTemplate("GET", "/submission/{county}/{parish}/{holding}/{submissionId}/{animalId}");
+        AssertRequestLoggedWithRouteTemplate("GET", $"{prefix}/{{county}}/{{parish}}/{{holding}}/{{submissionId}}/{{animalId}}");
         AssertNoEventContainsThePathIdentifier();
     }
 
-    [Fact]
-    public async Task GetAnimal_LogsNoRawPath_WhenTheRequestFails()
+    [Theory]
+    [InlineData("/off/submission")]
+    [InlineData("/on/submission")]
+    public async Task GetAnimal_LogsNoRawPath_WhenTheRequestFails(string prefix)
     {
         await using var app = await StartAppAsync();
 
-        var response = await AuthenticatedClient(app).GetAsync($"/submission/12/345/6789/{PathIdentifier}/unknown", TestContext.Current.CancellationToken);
+        var response = await AuthenticatedClient(app).GetAsync($"{prefix}/12/345/6789/{PathIdentifier}/unknown", TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
-        AssertRequestLoggedWithRouteTemplate("GET", "/submission/{county}/{parish}/{holding}/{submissionId}/{animalId}");
-        sink.Events.ShouldAllBe(e => !e.RenderMessage().Contains($"/submission/{PathIdentifier}", StringComparison.OrdinalIgnoreCase));
+        AssertRequestLoggedWithRouteTemplate("GET", $"{prefix}/{{county}}/{{parish}}/{{holding}}/{{submissionId}}/{{animalId}}");
+        sink.Events.ShouldAllBe(e => !e.RenderMessage().Contains($"{prefix}/{PathIdentifier}", StringComparison.OrdinalIgnoreCase));
     }
 
-    [Fact]
-    public async Task GetAnimal_LogsNoRawPath_WhenTheCorrelationIdIsMissing()
+    [Theory]
+    [InlineData("/off/submission")]
+    [InlineData("/on/submission")]
+    public async Task GetAnimal_LogsNoRawPath_WhenTheCorrelationIdIsMissing(string prefix)
     {
         await using var app = await StartAppAsync();
 
-        var response = await app.GetAuthenticatedTestClient().GetAsync($"/submission/12/345/6789/{PathIdentifier}/UK1", TestContext.Current.CancellationToken);
+        var response = await app.GetAuthenticatedTestClient().GetAsync($"{prefix}/12/345/6789/{PathIdentifier}/UK1", TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         sink.Events.ShouldContain(e => e.MessageTemplate.Text.Contains(RequestHeaderNames.CorrelationId, StringComparison.Ordinal));
         AssertNoEventContainsThePathIdentifier();
     }
 
-    [Fact]
-    public async Task GetAnimal_LogsNoRawPath_WhenTheApiKeyIsMissing()
+    [Theory]
+    [InlineData("/off/submission")]
+    [InlineData("/on/submission")]
+    public async Task GetAnimal_LogsNoRawPath_WhenTheApiKeyIsMissing(string prefix)
     {
         await using var app = await StartAppAsync();
         var client = app.GetTestClient();
         client.DefaultRequestHeaders.Add(RequestHeaderNames.CorrelationId, CorrelationId);
 
-        var response = await client.GetAsync($"/submission/12/345/6789/{PathIdentifier}/UK1", TestContext.Current.CancellationToken);
+        var response = await client.GetAsync($"{prefix}/12/345/6789/{PathIdentifier}/UK1", TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         sink.Events.ShouldContain(e => e.MessageTemplate.Text.Contains("API key", StringComparison.Ordinal));
@@ -156,7 +165,8 @@ public class RequestPathLoggingTests
         builder.Services.AddTestServiceToServiceAuthentication();
         builder.Services.AddExceptionHandler<ApiExceptionHandler>();
         builder.Services.AddTransient<CorrelationIdMiddleware>();
-        builder.Services.AddSingleton<ISubmissionService, StubSubmissionService>();
+        builder.Services.AddKeyedSingleton<ISubmissionService, StubSubmissionService>(SubmissionInstallations.OffMovement);
+        builder.Services.AddKeyedSingleton<ISubmissionService, StubSubmissionService>(SubmissionInstallations.OnMovement);
         builder.Services.AddHubTokenSubmissionUserKey();
 
         var app = builder.Build();
@@ -165,7 +175,12 @@ public class RequestPathLoggingTests
         app.UseRouting();
         app.UseMiddleware<CorrelationIdMiddleware>();
         app.UseTestServiceToServiceAuthentication();
-        app.MapSubmissionEndpoints().RequireServiceToServiceAuthorization().RequireHubTokenUser();
+        app.MapNamedSubmissionEndpoints(SubmissionInstallations.OffMovement, SubmissionInstallations.OffMovementRoutePrefix)
+            .RequireServiceToServiceAuthorization()
+            .RequireHubTokenUser();
+        app.MapNamedSubmissionEndpoints(SubmissionInstallations.OnMovement, SubmissionInstallations.OnMovementRoutePrefix)
+            .RequireServiceToServiceAuthorization()
+            .RequireHubTokenUser();
         await app.StartAsync(TestContext.Current.CancellationToken);
         return app;
     }

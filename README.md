@@ -19,19 +19,21 @@ hub (front-office or back-office) → lis-apps-cattle-move → this API → lis-
 
 - Callers: intended for `lis-apps-cattle-move` only, which does not call it yet. This is an internal CDP
   service with no sign-in of its own.
-- Authentication: every `/submission` and `/data` endpoint needs an `x-api-key` header that matches one of the keys in
+- Authentication: every `/off/submission`, `/on/submission` and `/data` endpoint needs an `x-api-key` header that matches one of the keys in
   `ApiKeyAuthentication__Keys__N`, or it returns `401`. The spoke is expected to send its key from `CATTLE_MOVE_API_KEY`.
   `/health`, the OpenAPI document and Scalar are anonymous. The endpoints use the `ServiceToService`
-  authorisation policy, so another scheme can be added to that policy later. Every `/submission` and `/data` request also
+  authorisation policy, so another scheme can be added to that policy later. Every submission and `/data` request also
   needs an `x-cdp-request-id` header (see [Correlation ID](#correlation-id)).
-- User identity: every `/submission` request also needs the hub token the spoke forwards, in `x-lis-jwt-assertion`, or it
+- User identity: every submission request also needs the hub token the spoke forwards, in `x-lis-jwt-assertion`, or it
   returns `401`. Drafts belong to the user it names: the user key is the base64url SHA-256 of the token's `iss` and `sub`.
   The spoke has already verified the token, so this API only decodes it and does not check its signature or expiry. Nothing
   from the token is logged.
 - Downstream calls: `lis-api-cattle`, through the client in `src/Integrations/CattleApi`, for the animal lookups and to
   send each submitted move as a bundle to its `v1/moves` endpoint. This API does not send or check an AWS STS service token.
-- Data store: MongoDB (database `lis-be4fe-cattle-move`) holds submissions in the `submissions` collection. Each one has a GUID as its
-  document id, which stays internal, and a hash id (`XXX-XXX-XXX`, Crockford base32) that is the only id the API uses.
+- Data store: MongoDB (database `lis-be4fe-cattle-move`) holds submissions in two collections: `off-movement-submissions` for
+  off-movements and `on-movement-submissions` for on-movements. The old `submissions` collection is no longer used and can be
+  dropped. Each submission has a GUID as its document id, which stays internal, and a hash id (`XXX-XXX-XXX`, Crockford
+  base32) that is the only id the API uses.
 
 See [HUB-ARCHITECTURE.md](https://github.com/DEFRA/lis-dev/blob/main/HUB-ARCHITECTURE.md) for the hub and spoke design.
 
@@ -45,38 +47,44 @@ See [HUB-ARCHITECTURE.md](https://github.com/DEFRA/lis-dev/blob/main/HUB-ARCHITE
 
 ### Endpoints
 
-Paths under `/submission` and `/data` need the `x-api-key` and `x-cdp-request-id` headers. Paths under `/submission` also
-need the `x-lis-jwt-assertion` hub token.
+Paths under `/off/submission`, `/on/submission` and `/data` need the `x-api-key` and `x-cdp-request-id` headers. Paths under
+`/off/submission` and `/on/submission` also need the `x-lis-jwt-assertion` hub token.
 
 | Method and path | Purpose |
 |---|---|
 | `GET /health` | Health check |
 | `GET /openapi/v1.json` | OpenAPI v1 document (`/openapi` redirects to it) |
 | `GET /scalar/v1` | Interactive Scalar API reference |
-| `/submission/{county}/{parish}/{holding}/...` | The BFF framework submission endpoints, from the [`Defra.Livestock.Sdk.Submissions`](https://github.com/DEFRA/lis-sdk-nuget-submissions#endpoints) package |
+| `/off/submission/{county}/{parish}/{holding}/...` | The submission endpoints for off-movements (installation `off-movement`). Submitting sends the move to the cattle API with the direction `off` |
+| `/on/submission/{county}/{parish}/{holding}/...` | The submission endpoints for on-movements (installation `on-movement`). Submitting sends the move with the direction `on` |
 | `GET /data/{county}/{parish}/{holding}/animals` | All animals on the holding, with breed, date of birth and sex, from the cattle API. `404` if the holding is unknown |
 | `GET /data/{county}/{parish}/{holding}/animals/{animalId}` | The animal on the holding whose eartag matches `animalId`, from the cattle API. `404` if the holding is unknown or no animal on it has that eartag |
 | `POST /data/animals/registered` | The national existence check. The body `{"eartags": [...]}` holds up to 500 ear tags, in any spacing or case. Returns `{"eartags": [...]}`: those that are a live animal on any holding, in capitals with no spaces, each once, in the order given. `400` if the list is missing or too long |
+
+Both sets are the BFF framework submission endpoints, from the
+[`Defra.Livestock.Sdk.Submissions`](https://github.com/DEFRA/lis-sdk-nuget-submissions#endpoints) package. A draft under one
+is never seen under the other: each is a separate installation of the package with its own collection, transfer and
+clean-up, and the direction is the route, not something held on the submission.
 
 The `/data` endpoints return `400` for an invalid CPH and `503` when the cattle API is unavailable or answers `429`, `502`,
 `503` or `504`. The cattle API has no batch lookup, so `POST /data/animals/registered` makes one `v1/cattle/{earTag}` call
 per distinct ear tag, at most 8 at a time. Errors use problem details; a `500` carries a generic detail, and the exception is only logged.
 
-The `/submission` endpoints, their storage in the MongoDB `submissions` collection and the cleanup of old submissions
+The submission endpoints, their storage in the MongoDB collections and the cleanup of old submissions
 come from [`Defra.Livestock.Sdk.Submissions`](https://github.com/DEFRA/lis-sdk-nuget-submissions); this service supplies the
 Mongo database (through `Defra.Livestock.Sdk.Storage.Mongo`), the service-to-service
 authorization, the user key (the package's hub token provider, `AddHubTokenSubmissionUserKey`) and the transfer. Each
-user sees and changes only their own drafts. The transfer (`SubmissionTransfer`) posts the completed submission to the cattle API's
+user sees and changes only their own drafts. The transfers (`OffMovementSubmissionTransfer` and `OnMovementSubmissionTransfer`) post the completed submission to the cattle API's
 `v1/moves` endpoint. Submitting returns:
 
-- `400` when the submission has no `movementType` property or it has no value, or the cattle API rejects the bundle
+- `400` when the cattle API rejects the bundle
 - `503` when the cattle API is unavailable or answers `429`, `502`, `503` or `504`
 
 In both cases the submission stays a draft, so it can be corrected or retried.
 
 ### Correlation ID
 
-Every `/submission` and `/data` endpoint needs a single `x-cdp-request-id` header, as set out in the
+Every submission and `/data` endpoint needs a single `x-cdp-request-id` header, as set out in the
 [Correlation ID standard](https://eaflood.atlassian.net/wiki/spaces/LDD/pages/6438093586/Correlation+ID+standard).
 Without it the request is rejected with `400` and `"code": "missing_header"` before authentication runs.
 A value that is not printable ASCII or is longer than 128 characters is rejected with `400` and `"code": "invalid_header"`.
@@ -127,7 +135,7 @@ docker compose up -d
 
 In compose this API is the `lis-be4fe-cattle-move` service, built from this repo and published on port 8088.
 Compose does not yet set `CattleApi__BaseUrl`, `CattleApi__ApiKey` or `ApiKeyAuthentication__Keys__0`, so until it does
-`/submission` and `/data` requests are rejected with `401` there. `/health` works.
+submission and `/data` requests are rejected with `401` there. `/health` works.
 
 To work on this API with the rest of the stack still in Docker, stop its container and run it on the host on the same
 port:
@@ -160,7 +168,7 @@ dotnet run --project src/Api --launch-profile Development   # http://localhost:8
 The launch profile uses the lis-dev ports: this API on 8088 and `lis-api-cattle` on `http://localhost:8091`.
 
 `/health` and `/scalar/v1` work without any other service, because the cattle API options are only checked when
-used. The `/submission` endpoints need MongoDB on `127.0.0.1:27017`.
+used. The submission endpoints need MongoDB on `127.0.0.1:27017`.
 
 To run this API and MongoDB together in containers, without lis-dev:
 
@@ -193,10 +201,10 @@ the CDP portal for every deployed environment.
 | `HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY` | Outbound proxy settings, read by the default .NET handler | no | none |
 | `TRUSTSTORE_*` | CDP-supplied certificates, loaded into the trust store at start-up | no | none |
 
-With no inbound key configured, the API starts and answers `/health` but rejects every `/submission` and `/data` request. With no
+With no inbound key configured, the API starts and answers `/health` but rejects every submission and `/data` request. With no
 `CattleApi__BaseUrl` or `CattleApi__ApiKey`, it also starts, as those are only checked when the cattle API is called.
 On CDP, logs go to the console in Elastic Common Schema format. Request paths are logged as the route template
-(for example `/submission/{county}/{parish}/{holding}/{submissionId}/{animalId}`), never the raw path, because the path can carry identifiers. The
+(for example `/off/submission/{county}/{parish}/{holding}/{submissionId}/{animalId}`), never the raw path, because the path can carry identifiers. The
 sources that log raw URLs (ASP.NET Core hosting, `HttpClient` and the SDK REST client) are held at `Warning`
 whatever the configuration says.
 
