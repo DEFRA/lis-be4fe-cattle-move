@@ -63,11 +63,15 @@ public sealed class SubmissionEndpointsTest
     }
 
     [Theory]
-    [InlineData("/off/submission", null)]
-    [InlineData("/off/submission", "not-a-token")]
-    [InlineData("/on/submission", null)]
-    [InlineData("/on/submission", "not-a-token")]
-    public async Task DirectionEndpointsShouldReturn401WithoutAReadableHubToken(string prefix, string? hubToken)
+    [InlineData("/off/submission", null, "GET", "start")]
+    [InlineData("/off/submission", null, "POST", "ABC-DEF-GHJ")]
+    [InlineData("/off/submission", "not-a-token", "GET", "start")]
+    [InlineData("/off/submission", "not-a-token", "POST", "ABC-DEF-GHJ")]
+    [InlineData("/on/submission", null, "GET", "start")]
+    [InlineData("/on/submission", null, "POST", "ABC-DEF-GHJ")]
+    [InlineData("/on/submission", "not-a-token", "GET", "start")]
+    [InlineData("/on/submission", "not-a-token", "POST", "ABC-DEF-GHJ")]
+    public async Task DirectionEndpointsShouldReturn401WithoutAReadableHubToken(string prefix, string? hubToken, string method, string route)
     {
         var service = new FakeSubmissionService();
         await using var factory = new SubmissionFactory(service, service);
@@ -78,7 +82,7 @@ public sealed class SubmissionEndpointsTest
             client.DefaultRequestHeaders.Add(HubTokenUserKey.HeaderName, hubToken);
         }
 
-        var response = await client.GetAsync($"{prefix}/12/345/6789/start", TestContext.Current.CancellationToken);
+        var response = await client.SendAsync(new HttpRequestMessage(new HttpMethod(method), $"{prefix}/12/345/6789/{route}"), TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         response.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");

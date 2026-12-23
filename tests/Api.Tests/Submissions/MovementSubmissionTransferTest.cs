@@ -51,7 +51,7 @@ public sealed class MovementSubmissionTransferTest
     [MemberData(nameof(Directions))]
     public async Task TransferShouldLetARejectedBundleThroughForTheHostToMapTo400(string direction)
     {
-        client.Failure = new MoveBundleRejectedException("rejected", "bundle");
+        client.Failure = CreateRejection();
         var transfer = CreateTransfer(direction);
 
         await Should.ThrowAsync<MoveBundleRejectedException>(
@@ -81,6 +81,8 @@ public sealed class MovementSubmissionTransferTest
 
         client.Bundles.ShouldBeEmpty();
     }
+
+    private static MoveBundleRejectedException CreateRejection() => new("rejected", "bundle");
 
     private static SubmissionTransferRequest CreateSubmission(params DataItem[] properties) => new()
     {
