@@ -6,6 +6,7 @@ namespace Defra.Livestock.Be4Fe.Api.Tests;
 
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 public sealed class ApiFactoryTest : IClassFixture<ApiFactory>
 {
@@ -25,5 +26,13 @@ public sealed class ApiFactoryTest : IClassFixture<ApiFactory>
 
         files.ShouldNotBeEmpty();
         files.ShouldAllBe(provider => !provider.Source.ReloadOnChange);
+    }
+
+    [Fact]
+    public void TestHostShouldNotRunAnySubmissionCleanup()
+    {
+        var hostedServices = factory.Services.GetServices<IHostedService>();
+
+        hostedServices.ShouldNotContain(service => service.GetType().Name == "SubmissionCleanupService");
     }
 }

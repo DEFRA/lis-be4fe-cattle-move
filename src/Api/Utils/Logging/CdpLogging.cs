@@ -14,8 +14,9 @@ using ILogger = Serilog.ILogger;
 public static class CdpLogging
 {
     /// <summary>
-    /// Log sources that write raw request URLs at Information. The URLs can carry the Defra ID subject, as in
-    /// <c>/submission/{submissionId}/{animalId}/{section}</c> inbound and <c>/v1/users/{userId}</c> to the cattle API, so they are held at Warning.
+    /// Log sources that write raw request URLs at Information. The URLs carry identifiers, such as the CPH, submission id
+    /// and ear tag in <c>/off/submission/{county}/{parish}/{holding}/{submissionId}/{animalId}</c> inbound and the Defra ID
+    /// subject in <c>/v1/users/{userId}</c> to the cattle API, so they are held at Warning.
     /// </summary>
     public static readonly IReadOnlyList<string> RawUrlLoggers =
     [

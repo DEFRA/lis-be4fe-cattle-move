@@ -4,20 +4,14 @@
 
 namespace Defra.Livestock.Be4Fe.Models.Submission;
 
-using Defra.Livestock.Sdk.Submissions.Exceptions;
 using Defra.Livestock.Sdk.Submissions.Models;
 
 public static class MoveBundleRequestExtensions
 {
-    public static MoveBundleRequest FromSubmissionTransferRequest(this SubmissionTransferRequest submission)
+    public static MoveBundleRequest FromSubmissionTransferRequest(this SubmissionTransferRequest submission, string direction)
     {
         ArgumentNullException.ThrowIfNull(submission);
-
-        // A missing direction throws the SDK's DataItemNotFoundException; one stored without a value throws its
-        // NullDataItemException. Both are submission validation failures, which the API maps to 400.
-        var direction = submission
-            .Properties
-            .GetDataItemValue(MoveDataItemKeys.Direction) ?? throw new NullDataItemException(MoveDataItemKeys.Direction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(direction);
 
         var request = new MoveBundleRequest
         {

@@ -49,7 +49,7 @@ public sealed partial class ApiExceptionHandler(ILogger<ApiExceptionHandler> log
         // can still carry an invalid value, which must not be echoed: Kestrel throws on it.
         var correlationId = CorrelationIdValue.GetValidOrDefault(httpContext.Request.Headers[RequestHeaderNames.CorrelationId]) ?? string.Empty;
 
-        // The route template, not the raw path: the path can carry the Defra ID subject.
+        // The route template, not the raw path: the path can carry identifiers, such as the CPH, submission id and ear tag.
         var path = LoggableRequestPath.For(httpContext);
         using (LogContext.PushProperty("CorrelationId", correlationId))
         using (LogContext.PushProperty("TraceId", httpContext.TraceIdentifier))
