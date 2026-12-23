@@ -8,5 +8,4 @@ internal static class MoveDataItemKeys
 {
     public const string EarTagNumber = "earTagNumber";
     public const string DateOfMove = "movementDate";
-    public const string Direction = "movementType";
 }

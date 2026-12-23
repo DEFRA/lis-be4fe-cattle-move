@@ -7,8 +7,9 @@ namespace Defra.Livestock.Be4Fe.Api.Utils.Logging;
 using Microsoft.AspNetCore.Diagnostics;
 
 /// <summary>
-/// The request path to write to the logs. The raw path can carry personal data, such as the Defra ID subject in
-/// <c>/submission/{submissionId}/{animalId}/{section}</c>, so the route template of the matched endpoint is logged instead.
+/// The request path to write to the logs. The raw path carries identifiers, such as the CPH, submission id and ear tag in
+/// <c>/off/submission/{county}/{parish}/{holding}/{submissionId}/{animalId}</c>, so the route template of the matched
+/// endpoint is logged instead.
 /// </summary>
 public static class LoggableRequestPath
 {
@@ -16,7 +17,7 @@ public static class LoggableRequestPath
     public const string UnmatchedRoute = "(unmatched route)";
 
     /// <summary>
-    /// Returns the route template of the endpoint that matched the request, for example <c>/submission/{submissionId}/{animalId}/{section}</c>.
+    /// Returns the route template of the endpoint that matched the request, for example <c>/on/submission/{county}/{parish}/{holding}/{submissionId}/{animalId}</c>.
     /// </summary>
     /// <param name="context">The HTTP context of the request.</param>
     /// <returns>The route template, or <see cref="UnmatchedRoute"/> when no route matched.</returns>

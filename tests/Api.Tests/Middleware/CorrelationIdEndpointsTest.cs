@@ -15,7 +15,8 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 
 /// <summary>
-/// Proves the production pipeline enforces x-cdp-request-id on every /submission endpoint and leaves health and OpenAPI alone.
+/// Proves the production pipeline enforces x-cdp-request-id on every /off/submission and /on/submission endpoint and leaves
+/// health and OpenAPI alone.
 /// </summary>
 public sealed class CorrelationIdEndpointsTest : IClassFixture<CorrelationIdEndpointsTest.KeyedFactory>
 {
@@ -31,17 +32,22 @@ public sealed class CorrelationIdEndpointsTest : IClassFixture<CorrelationIdEndp
     {
         var endpoints = factory.Services.GetRequiredService<EndpointDataSource>().Endpoints
             .OfType<RouteEndpoint>()
-            .Where(endpoint => endpoint.RoutePattern.RawText?.StartsWith("/submission", StringComparison.Ordinal) == true)
+            .Where(endpoint => endpoint.RoutePattern.RawText?.Contains("/submission", StringComparison.Ordinal) == true)
             .ToList();
 
         endpoints.ShouldNotBeEmpty();
+        endpoints.ShouldContain(endpoint => endpoint.RoutePattern.RawText!.StartsWith("/off/submission", StringComparison.Ordinal));
+        endpoints.ShouldContain(endpoint => endpoint.RoutePattern.RawText!.StartsWith("/on/submission", StringComparison.Ordinal));
         endpoints.ShouldAllBe(endpoint => endpoint.Metadata.GetMetadata<IgnoreCorrelationIdCheck>() == null);
     }
 
     [Theory]
-    [InlineData("/submission/12/345/6789")]
-    [InlineData("/submission/12/345/6789/start")]
-    [InlineData("/submission/12/345/6789/1234/UK200000000001")]
+    [InlineData("/off/submission/12/345/6789")]
+    [InlineData("/off/submission/12/345/6789/start")]
+    [InlineData("/off/submission/12/345/6789/1234/UK200000000001")]
+    [InlineData("/on/submission/12/345/6789")]
+    [InlineData("/on/submission/12/345/6789/start")]
+    [InlineData("/on/submission/12/345/6789/1234/UK200000000001")]
     public async Task ApiRequestWithoutTheCorrelationIdShouldBeRejectedWith400(string path)
     {
         var client = factory.CreateClient();

@@ -40,15 +40,26 @@ public class ModuleEndpointsTest : IClassFixture<ApiFactory>
         using var document = await JsonDocument.ParseAsync(stream, cancellationToken: TestContext.Current.CancellationToken);
 
         document.RootElement.GetProperty("info").GetProperty("title").GetString().ShouldBe("Cattle Move API");
-        document.RootElement.GetProperty("paths").TryGetProperty("/submission/{county}/{parish}/{holding}/start", out _).ShouldBeTrue();
-        document.RootElement.GetProperty("paths").TryGetProperty("/submission/{county}/{parish}/{holding}/{submissionId}/{animalId}", out _).ShouldBeTrue();
+        document.RootElement.GetProperty("paths").TryGetProperty("/off/submission/{county}/{parish}/{holding}/start", out _).ShouldBeTrue();
+        document.RootElement.GetProperty("paths").TryGetProperty("/on/submission/{county}/{parish}/{holding}/start", out _).ShouldBeTrue();
+        document.RootElement.GetProperty("paths").TryGetProperty("/on/submission/{county}/{parish}/{holding}/{submissionId}/{animalId}", out _).ShouldBeTrue();
+        document.RootElement.GetProperty("paths").EnumerateObject().ShouldNotContain(path => path.Name.StartsWith("/submission/", StringComparison.Ordinal));
 
-        var animalOperation = document.RootElement.GetProperty("paths").GetProperty("/submission/{county}/{parish}/{holding}/{submissionId}/{animalId}").GetProperty("get");
-        animalOperation.GetProperty("operationId").GetString().ShouldBe("GetSubmissionAnimal");
-        animalOperation.GetProperty("summary").GetString().ShouldBe("Gets an animal's data.");
-        animalOperation.GetProperty("responses").TryGetProperty("404", out _).ShouldBeTrue();
-        animalOperation.GetProperty("responses").TryGetProperty("401", out _).ShouldBeTrue();
-        animalOperation.GetProperty("security")[0].TryGetProperty("ApiKey", out _).ShouldBeTrue();
+        var offAnimalOperation = document.RootElement.GetProperty("paths").GetProperty("/off/submission/{county}/{parish}/{holding}/{submissionId}/{animalId}").GetProperty("get");
+        offAnimalOperation.GetProperty("operationId").GetString().ShouldBe("off-movement.GetSubmissionAnimal");
+        offAnimalOperation.GetProperty("summary").GetString().ShouldBe("Gets an animal's data.");
+        offAnimalOperation.GetProperty("tags").EnumerateArray().Select(tag => tag.GetString()).ShouldContain("off-movement");
+        offAnimalOperation.GetProperty("responses").TryGetProperty("404", out _).ShouldBeTrue();
+        offAnimalOperation.GetProperty("responses").TryGetProperty("401", out _).ShouldBeTrue();
+        offAnimalOperation.GetProperty("security")[0].TryGetProperty("ApiKey", out _).ShouldBeTrue();
+
+        var onAnimalOperation = document.RootElement.GetProperty("paths").GetProperty("/on/submission/{county}/{parish}/{holding}/{submissionId}/{animalId}").GetProperty("get");
+        onAnimalOperation.GetProperty("operationId").GetString().ShouldBe("on-movement.GetSubmissionAnimal");
+        onAnimalOperation.GetProperty("summary").GetString().ShouldBe("Gets an animal's data.");
+        onAnimalOperation.GetProperty("tags").EnumerateArray().Select(tag => tag.GetString()).ShouldContain("on-movement");
+        onAnimalOperation.GetProperty("responses").TryGetProperty("404", out _).ShouldBeTrue();
+        onAnimalOperation.GetProperty("responses").TryGetProperty("401", out _).ShouldBeTrue();
+        onAnimalOperation.GetProperty("security")[0].TryGetProperty("ApiKey", out _).ShouldBeTrue();
 
         var dataAnimalOperation = document.RootElement.GetProperty("paths").GetProperty("/data/{county}/{parish}/{holding}/animals/{animalId}").GetProperty("get");
         dataAnimalOperation.GetProperty("operationId").GetString().ShouldBe("GetAnimal");
