@@ -173,17 +173,11 @@ public class RequestPathLoggingTests
     private sealed class StubSubmissionService
         : ISubmissionService
     {
-        public Task<SubmissionResponse> GetDraftAsync(
-            string cph,
-            string userKey,
-            CancellationToken cancellationToken = default
-        ) => throw new NotSupportedException();
+        public Task<SubmissionResponse> GetDraftAsync(string cph, string userKey, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
 
-        public Task<SubmissionResponse> ReplaceDraftAsync(
-            string cph,
-            string userKey,
-            CancellationToken cancellationToken = default
-        ) => throw new NotSupportedException();
+        public Task<SubmissionResponse> ReplaceDraftAsync(string cph, string userKey, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
 
         public Task<AnimalResponse> GetAnimalAsync(
             string cph,
