@@ -155,15 +155,15 @@ public sealed class SubmissionEndpointsTest
 
     private sealed class FakeSubmissionService : ISubmissionService
     {
+        public Exception? SubmitFailure { get; init; }
+
+        public string? LastUserKey { get; private set; }
+
         public Task<SubmissionResponse> GetDraftAsync(string cph, string userKey, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
 
         public Task<SubmissionResponse> ReplaceDraftAsync(string cph, string userKey, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
-
-        public Exception? SubmitFailure { get; init; }
-
-        public string? LastUserKey { get; private set; }
 
         public Task<SubmissionResponse> StartAsync(
             string cph,
