@@ -17,7 +17,7 @@ environments, deployments, logs and metrics.
 hub (front-office or back-office) → lis-apps-cattle-move → this API → lis-api-cattle → KRDS and CADS
 ```
 
-- Callers: intended for `lis-apps-cattle-move` only, which does not call it yet. This is an internal CDP
+- Callers: intended for `lis-apps-cattle-move` only, which calls it. This is an internal CDP
   service with no sign-in of its own.
 - Authentication: every `/off/submission`, `/on/submission` and `/data` endpoint needs an `x-api-key` header that matches one of the keys in
   `ApiKeyAuthentication__Keys__N`, or it returns `401`. The spoke is expected to send its key from `CATTLE_MOVE_API_KEY`.
@@ -77,7 +77,7 @@ authorization, the user key (the package's hub token provider, `AddHubTokenSubmi
 user sees and changes only their own drafts. The transfers (`OffMovementSubmissionTransfer` and `OnMovementSubmissionTransfer`) post the completed submission to the cattle API's
 `v1/moves` endpoint. Submitting returns:
 
-- `400` when the cattle API rejects the bundle
+- `400` when the cattle API rejects the bundle, or when an animal has no movement date
 - `503` when the cattle API is unavailable or answers `429`, `502`, `503` or `504`
 
 In both cases the submission stays a draft, so it can be corrected or retried.
