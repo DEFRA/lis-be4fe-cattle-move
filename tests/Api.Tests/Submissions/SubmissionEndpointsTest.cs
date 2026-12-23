@@ -159,6 +159,12 @@ public sealed class SubmissionEndpointsTest
 
         public string? LastUserKey { get; private set; }
 
+        public Task<SubmissionResponse> GetDraftAsync(string cph, string userKey, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<SubmissionResponse> ReplaceDraftAsync(string cph, string userKey, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
         public Task<SubmissionResponse> StartAsync(
             string cph,
             string userKey,
